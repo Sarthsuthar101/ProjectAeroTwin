@@ -1,3 +1,8 @@
+cd "d:\Infotact Solutions\ProjectAeroTwin"
+git add .
+git commit -m "Add GitHub Pages index.html interactive view"
+git push
+
 # ProjectAeroTwin: AI-Powered Aerodynamic Digital Twin Using Physics-Informed Neural Networks (PINNs)
 
 **ProjectAeroTwin** is an industry-grade M.Sc. Data Science & Machine Learning platform that predicts 2D steady incompressible aerodynamic flow fields $(u, v, p)$, surface pressure distributions ($C_p$), and lift/drag performance ($C_L, C_D$) around NACA airfoils using **PyTorch Physics-Informed Neural Networks (PINNs)**.
