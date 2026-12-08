@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.env
+
+# MLflow & Experiments
+mlruns/
+mlartifacts/
+*.db
+*.sqlite3
+
+# Models & Large Data
+models/*.pth
+data/raw/*.csv
+data/processed/*.npz
+!models/.gitkeep
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/validation/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
