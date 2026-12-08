@@ -15,6 +15,7 @@ PAGES = [
     "PINN vs CFD",
     "Model Evaluation",
     "Simulation History",
+    "HTML View",
     "About Project",
 ]
 

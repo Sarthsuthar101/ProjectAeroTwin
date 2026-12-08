@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProjectAeroTwin — HTML View</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: linear-gradient(145deg, rgba(28, 25, 22, 0.86), rgba(14, 14, 16, 0.95));
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .title { font-size: 18px; font-weight: 700; color: #ffffff; margin: 0; }
+    .sub { font-size: 12px; color: #34d399; margin-top: 3px; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      padding: 4px 10px; border-radius: 6px; font-family: monospace; font-size: 12px;
+      background: #141316; border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; }
+    .tab-btn {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(16,185,129,0.3);
+      background: #141316; color: #f4f4f5; cursor: pointer; font-weight: 600; font-size: 12px;
+    }
+    .tab-btn.active { background: #10b981; color: #09090b; border-color: #10b981; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; color: #a1a1aa; letter-spacing: 0.06em; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; color: #ffffff; }
+    .kpi-sub { font-size: 12px; color: #34d399; margin-top: 4px; }
+    .main-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+    @media (max-width: 780px) { .main-grid { grid-template-columns: 1fr; } }
+    label { display: block; margin-bottom: 10px; font-size: 12px; color: #d4d4d8; }
+    select, input[type="range"] { width: 100%; margin-top: 4px; }
+    select {
+      background: #141316; color: #f4f4f5; border: 1px solid rgba(16,185,129,0.35);
+      border-radius: 6px; padding: 6px 8px;
+    }
+    input[type="range"] { accent-color: #10b981; }
+    canvas { width: 100%; height: 270px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    th { color: #34d399; }
+    .hidden { display: none; }
+    code { color: #fbbf24; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card header">
+      <div>
+        <h1 class="title">ProjectAeroTwin — Interactive HTML View</h1>
+        <div class="sub">Physics-Informed Neural Networks (PINNs) • 2D Steady Incompressible Navier–Stokes</div>
+      </div>
+      <div class="badges">
+        <span class="badge">Python 3.11</span>
+        <span class="badge">PyTorch PINN</span>
+        <span class="badge">1TB+ Streaming</span>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('sim', this)">1. Live Flow Simulator</button>
+      <button class="tab-btn" onclick="switchTab('arch', this)">2. Architecture &amp; Modules</button>
+    </div>
+
+    <div id="tab-sim" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Lift Coefficient (CL)</div>
+          <div id="kpi-cl" class="kpi-val">0.6620</div>
+          <div id="kpi-lift" class="kpi-sub">Lift: 496.5 N/m</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Drag Coefficient (CD)</div>
+          <div id="kpi-cd" class="kpi-val">0.0198</div>
+          <div id="kpi-drag" class="kpi-sub" style="color:#fbbf24;">Drag: 14.8 N/m</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Lift-to-Drag (L/D)</div>
+          <div id="kpi-ld" class="kpi-val">33.43</div>
+          <div id="kpi-regime" class="kpi-sub">Optimal Cruise Regime</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Navier–Stokes Residual</div>
+          <div class="kpi-val">2.4e-03</div>
+          <div class="kpi-sub">Continuity + Momentum</div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card">
+          <label>Airfoil Profile
+            <select id="ctrl-airfoil">
+              <option value="0012">NACA 0012 (Symmetric)</option>
+              <option value="2412">NACA 2412 (2% Camber)</option>
+              <option value="4412">NACA 4412 (4% Camber)</option>
+            </select>
+          </label>
+          <label>Angle of Attack (α): <strong id="val-alpha">6.0°</strong>
+            <input id="ctrl-alpha" type="range" min="-4" max="15" step="0.5" value="6" />
+          </label>
+          <label>Freestream Velocity (U∞): <strong id="val-vel">35 m/s</strong>
+            <input id="ctrl-vel" type="range" min="15" max="90" step="5" value="35" />
+          </label>
+          <label>Reynolds Number (Re)
+            <select id="ctrl-re">
+              <option value="500000">5.0 × 10⁵</option>
+              <option value="1000000" selected>1.0 × 10⁶</option>
+              <option value="2000000">2.0 × 10⁶</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card">
+          <canvas id="flow-canvas" height="270"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:600; margin-bottom:6px;">Surface Pressure Coefficient (Cp vs x/c)</div>
+        <svg id="cp-svg" viewBox="0 0 700 175" style="width:100%; height:175px;"></svg>
+      </div>
+    </div>
+
+    <div id="tab-arch" class="card hidden">
+      <table>
+        <thead>
+          <tr><th>Module</th><th>Key Files</th><th>Role</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>pinn/</code></td><td><code>pinn_model.py, navier_stokes.py, train.py</code></td><td>Fourier-ResNet PINN, Autograd Navier–Stokes PDEs, Adam trainer</td></tr>
+          <tr><td><code>backend/</code></td><td><code>prediction_engine.py, large_dataset_loader.py</code></td><td>Inference, Cp/CL/CD integration, 1TB+ O(1)-RAM streaming</td></tr>
+          <tr><td><code>cfd/</code></td><td><code>openfoam_reader.py, xfoil_analysis.py</code></td><td>OpenFOAM ASCII/CSV &amp; XFOIL polar ingestion</td></tr>
+          <tr><td><code>frontend/</code></td><td><code>app.py, dashboard.py, styles.py, pages/modules.py</code></td><td>Carbon-Graphite Streamlit UI &amp; interactive modules</td></tr>
+          <tr><td><code>database/</code></td><td><code>db_manager.py</code></td><td>SQLAlchemy SQLite / PostgreSQL simulation history</td></tr>
+          <tr><td><code>visualizations/</code></td><td><code>flow_visualization.py, 3d_airfoil.py</code></td><td>Plotly streamlines, pressure contours, 3D wing surface</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-sim').style.display = id === 'sim' ? 'flex' : 'none';
+      document.getElementById('tab-arch').classList.toggle('hidden', id !== 'arch');
+      if (id === 'sim') drawAll();
+    }
+
+    function naca4(code, n = 50) {
+      const m = parseInt(code[0]) / 100, p = parseInt(code[1]) / 10, t = parseInt(code.slice(2)) / 100;
+      const xu = [], yu = [], xl = [], yl = [];
+      for (let i = 0; i < n; i++) {
+        const xc = 0.5 * (1 - Math.cos((Math.PI * i) / (n - 1)));
+        const yt = 5 * t * (0.2969 * Math.sqrt(xc) - 0.126 * xc - 0.3516 * xc * xc + 0.2843 * Math.pow(xc, 3) - 0.1036 * Math.pow(xc, 4));
+        let yc = 0, dy = 0;
+        if (m > 0 && p > 0) {
+          if (xc < p) { yc = (m / (p * p)) * (2 * p * xc - xc * xc); dy = (2 * m / (p * p)) * (p - xc); }
+          else { yc = (m / ((1 - p) * (1 - p))) * ((1 - 2 * p) + 2 * p * xc - xc * xc); dy = (2 * m / ((1 - p) * (1 - p))) * (p - xc); }
+        }
+        const th = Math.atan(dy);
+        xu.push(xc - yt * Math.sin(th)); yu.push(yc + yt * Math.cos(th));
+        xl.push(xc + yt * Math.sin(th)); yl.push(yc - yt * Math.cos(th));
+      }
+      return { xu, yu, xl, yl };
+    }
+
+    function drawAll() {
+      const code = document.getElementById('ctrl-airfoil').value;
+      const alpha = parseFloat(document.getElementById('ctrl-alpha').value);
+      const vel = parseFloat(document.getElementById('ctrl-vel').value);
+      const re = parseFloat(document.getElementById('ctrl-re').value);
+      document.getElementById('val-alpha').textContent = alpha.toFixed(1) + '°';
+      document.getElementById('val-vel').textContent = vel + ' m/s';
+
+      const camber = parseInt(code[0]) / 100, thick = parseInt(code.slice(2)) / 100;
+      const aRad = (alpha * Math.PI) / 180;
+      const stall = 1 / (1 + Math.exp(0.75 * (Math.abs(alpha) - 13.5)));
+      const cl = 2 * Math.PI * (aRad + 2 * camber * 1.8) * stall + 0.35 * Math.sin(2 * aRad) * (1 - stall);
+      const cd = 2 * (0.074 / Math.pow(re, 0.2)) * (1 + 2 * thick + 60 * Math.pow(thick, 4)) + 0.028 * cl * cl + 0.18 * (1 - stall) * Math.sin(aRad) ** 2;
+      const ld = cl / Math.max(cd, 1e-5);
+      const q = 0.5 * 1.225 * vel * vel;
+
+      document.getElementById('kpi-cl').textContent = cl.toFixed(4);
+      document.getElementById('kpi-cd').textContent = cd.toFixed(4);
+      document.getElementById('kpi-ld').textContent = ld.toFixed(2);
+      document.getElementById('kpi-lift').textContent = `Lift: ${(q * cl).toFixed(1)} N/m`;
+      document.getElementById('kpi-drag').textContent = `Drag: ${(q * cd).toFixed(1)} N/m`;
+      document.getElementById('kpi-regime').textContent = ld > 15 ? 'Optimal Cruise Regime' : 'High-Drag / Stall';
+
+      const canvas = document.getElementById('flow-canvas');
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 600, h = 270;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#141316';
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w * 0.35, cy = h * 0.52, scale = Math.min(w * 0.34, 200);
+      const grad = ctx.createRadialGradient(cx + scale * 0.22, cy - scale * 0.14, 10, cx + scale * 0.3, cy, scale * 0.95);
+      grad.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+      grad.addColorStop(0.45, 'rgba(16, 185, 129, 0.18)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.lineWidth = 1.2;
+      for (let row = -5; row <= 5; row++) {
+        const y0 = cy + row * 21;
+        ctx.strokeStyle = Math.abs(row) <= 2 ? 'rgba(16, 185, 129, 0.75)' : 'rgba(161, 161, 170, 0.35)';
+        ctx.beginPath();
+        for (let px = 0; px <= w; px += 8) {
+          const xNorm = (px - cx) / scale;
+          const dist2 = Math.pow(xNorm - 0.3, 2) + Math.pow((y0 - cy) / scale, 2) + 0.05;
+          const deflect = (row >= 0 ? 1 : -1) * (0.09 / dist2);
+          const py = y0 + deflect * 24 - (px - cx) * Math.sin(aRad) * 0.12;
+          if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      const foil = naca4(code, 50);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(-aRad);
+      ctx.beginPath();
+      for (let i = 0; i < foil.xu.length; i++) {
+        const px = foil.xu[i] * scale, py = -foil.yu[i] * scale;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      for (let i = foil.xl.length - 1; i >= 0; i--) ctx.lineTo(foil.xl[i] * scale, -foil.yl[i] * scale);
+      ctx.closePath(); ctx.fillStyle = '#09090b'; ctx.fill();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.restore();
+
+      const svg = document.getElementById('cp-svg');
+      const ptsUp = [], ptsLo = [];
+      for (let i = 1; i <= 45; i++) {
+        const xc = i / 46;
+        const lift = 2 * (aRad + 2 * camber) * Math.sqrt((1 - xc) / Math.max(xc, 0.02));
+        const cpUp = -0.35 * Math.sqrt((1 - xc) / xc) - lift;
+        const cpLo = -0.35 * Math.sqrt((1 - xc) / xc) + 0.75 * lift;
+        const sx = 45 + xc * 630;
+        ptsUp.push(`${sx.toFixed(1)},${(88 + Math.max(-2.5, Math.min(1.2, cpUp)) * 28).toFixed(1)}`);
+        ptsLo.push(`${sx.toFixed(1)},${(88 + Math.max(-2.5, Math.min(1.2, cpLo)) * 28).toFixed(1)}`);
+      }
+      svg.innerHTML = `
+        <line x1="45" y1="88" x2="675" y2="88" stroke="#52525b" stroke-dasharray="4 4"/>
+        <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="${ptsUp.join(' ')}"/>
+        <polyline fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" points="${ptsLo.join(' ')}"/>
+        <text x="50" y="18" fill="#10b981" font-size="12">Upper Surface Cp (Suction)</text>
+        <text x="235" y="18" fill="#f59e0b" font-size="12">Lower Surface Cp</text>
+      `;
+    }
+
+    ['ctrl-airfoil', 'ctrl-alpha', 'ctrl-vel', 'ctrl-re'].forEach(id => {
+      document.getElementById(id).addEventListener('input', drawAll);
+    });
+    window.addEventListener('resize', drawAll);
+    drawAll();
+  </script>
+</body>
+</html>

@@ -21,6 +21,7 @@ from frontend.pages.modules import (
     render_about_project,
     render_airfoil_analysis,
     render_flow_visualization,
+    render_html_view,
     render_lift_and_drag,
     render_model_evaluation,
     render_pinn_vs_cfd,
@@ -84,6 +85,8 @@ def main() -> None:
         render_model_evaluation(engine, st.session_state["sim_state"])
     elif selected_page == "Simulation History":
         render_simulation_history(db_manager)
+    elif selected_page == "HTML View":
+        render_html_view()
     elif selected_page == "About Project":
         render_about_project()
 

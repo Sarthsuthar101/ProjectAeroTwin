@@ -12,6 +12,7 @@ Dedicated Streamlit sub-pages for ProjectAeroTwin:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict
 
 import numpy as np
@@ -405,6 +406,16 @@ def render_simulation_history(db_manager) -> None:
                 deleted = active_db.clear_history()
                 st.success(f"Cleared {deleted} simulation records.")
                 st.rerun()
+
+
+def render_html_view() -> None:
+    st.markdown('<div class="section-title">Interactive HTML5 Project View</div>', unsafe_allow_html=True)
+    html_path = Path(__file__).resolve().parent.parent / "aerotwin_html_view.html"
+    if html_path.exists():
+        html_str = html_path.read_text(encoding="utf-8")
+        st.components.v1.html(html_str, height=780, scrolling=True)
+    else:
+        st.error(f"HTML view file not found at {html_path}")
 
 
 def render_about_project() -> None:
