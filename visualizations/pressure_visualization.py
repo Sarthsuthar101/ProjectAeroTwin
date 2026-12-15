@@ -132,10 +132,9 @@ def plot_cl_cd_vs_alpha(sim_result: Dict[str, object], height: int = 330) -> go.
         paper_bgcolor="rgba(9, 9, 11, 0.0)",
         plot_bgcolor="rgba(20, 19, 22, 0.78)",
         xaxis_title="Angle of Attack α (deg)",
-        yaxis=dict(title="CL", titlefont=dict(color="#00F5D4"), tickfont=dict(color="#00F5D4")),
+        yaxis=dict(title=dict(text="CL", font=dict(color="#10B981")), tickfont=dict(color="#10B981")),
         yaxis2=dict(
-            title="CD",
-            titlefont=dict(color="#FFB703"),
+            title=dict(text="CD", font=dict(color="#FFB703")),
             tickfont=dict(color="#FFB703"),
             overlaying="y",
             side="right",
