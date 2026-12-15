@@ -21,9 +21,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from backend.aerodynamic_calculations import compute_static_pressure
-from backend.data_collection import RAW_DIR
+from backend.data_collection import RAW_DIR, generate_potential_viscous_flow
 from backend.large_dataset_loader import scan_large_dataset_directory, stream_sample_from_directory
-from backend.preprocessing import validate_cfd_dataframe
+from backend.preprocessing import process_uploaded_cfd_csv, validate_cfd_dataframe
 from cfd.openfoam_reader import load_openfoam_csv
 from cfd.xfoil_analysis import parse_xfoil_polar
 from database.db_manager import DatabaseManager
@@ -195,26 +195,40 @@ def render_pinn_vs_cfd(sim_state: Dict[str, object]) -> None:
     st.markdown('<div class="section-title">PINN vs Baseline MLP vs CFD Reference Benchmarking</div>', unsafe_allow_html=True)
     code = sim_state["params"]["airfoil_code"]
 
-    with st.expander("📂 Upload Real-World CFD (OpenFOAM CSV) or XFOIL Polar Data", expanded=False):
+    with st.expander("📂 Upload Real-World CFD (OpenFOAM CSV, Max 500MB) or XFOIL Polar Data", expanded=False):
         up_col1, up_col2 = st.columns(2)
         with up_col1:
-            cfd_file = st.file_uploader("Upload CFD Field CSV (x, y, reynolds, alpha, u, v, p)", type=["csv"], key="cfd_up")
+            cfd_file = st.file_uploader("Upload CFD Field CSV (auto-cleans nulls)", type=["csv"], key="cfd_up")
             if cfd_file is not None:
-                RAW_DIR.mkdir(parents=True, exist_ok=True)
                 dest = RAW_DIR / cfd_file.name
-                dest.write_bytes(cfd_file.getvalue())
                 try:
-                    df_up = pd.read_csv(dest)
-                    if "Points:0" in df_up.columns:
-                        df_up = load_openfoam_csv(dest)
-                        df_up.to_csv(dest, index=False)
-                    ok, msg = validate_cfd_dataframe(df_up)
-                    if ok:
-                        st.success(f"Loaded & validated `{cfd_file.name}` ({len(df_up)} rows). Re-train in Model Evaluation to fit PINN on this dataset.")
-                    else:
-                        st.error(f"Validation failed: {msg}")
+                    stats = process_uploaded_cfd_csv(cfd_file.getvalue(), dest)
+                    st.success(
+                        f"Loaded `{cfd_file.name}` ({stats['kept_rows']:,} valid rows, {stats['nulls_removed']:,} null rows removed)."
+                    )
                 except Exception as exc:
                     st.error(f"Could not parse CFD CSV: {exc}")
+            # Sample CFD CSV generator for quick testing
+            sx = np.linspace(-0.5, 1.5, 25)
+            sy = np.linspace(-0.5, 0.5, 20)
+            sxx, syy = np.meshgrid(sx, sy)
+            su, sv, sp = generate_potential_viscous_flow(sxx.ravel(), syy.ravel(), 6.0, 1e6, code)
+            sample_cfd_df = pd.DataFrame({
+                "x": np.round(sxx.ravel(), 5),
+                "y": np.round(syy.ravel(), 5),
+                "reynolds": 1e6,
+                "alpha": 6.0,
+                "u": np.round(su, 5),
+                "v": np.round(sv, 5),
+                "p": np.round(sp, 5),
+            })
+            st.download_button(
+                "⬇️ Download Sample CFD Field CSV",
+                sample_cfd_df.to_csv(index=False).encode("utf-8"),
+                file_name=f"sample_cfd_naca{code}.csv",
+                mime="text/csv",
+                key="dl_sample_cfd",
+            )
         with up_col2:
             xfoil_file = st.file_uploader("Upload XFOIL Polar Export (.txt)", type=["txt", "dat"], key="xf_up")
             if xfoil_file is not None:
@@ -254,8 +268,12 @@ def render_pinn_vs_cfd(sim_state: Dict[str, object]) -> None:
                 except Exception as exc:
                     st.error(f"Streaming failed: {exc}")
 
-    with st.spinner("Running validation benchmark suite..."):
-        bench = run_benchmark_suite(airfoil_code=code)
+    try:
+        with st.spinner("Running validation benchmark suite..."):
+            bench = run_benchmark_suite(airfoil_code=code)
+    except Exception as exc:
+        st.error(f"Benchmark error: {exc}")
+        return
 
     st.info(f"**Validation Data Source:** {bench['data_source']} ({bench['val_samples']} validation points)")
     if "Synthetic" in bench["data_source"]:
@@ -268,14 +286,14 @@ def render_pinn_vs_cfd(sim_state: Dict[str, object]) -> None:
     with c1:
         fig_err = go.Figure(
             data=[
-                go.Bar(name="MAE", x=df_bench["Model"], y=df_bench["MAE"], marker_color="#00E5FF"),
-                go.Bar(name="RMSE", x=df_bench["Model"], y=df_bench["RMSE"], marker_color="#3B82F6"),
+                go.Bar(name="MAE", x=df_bench["Model"], y=df_bench["MAE"], marker_color="#10B981"),
+                go.Bar(name="RMSE", x=df_bench["Model"], y=df_bench["RMSE"], marker_color="#F59E0B"),
             ]
         )
         fig_err.update_layout(
             template="plotly_dark",
-            paper_bgcolor="rgba(10,18,36,0)",
-            plot_bgcolor="rgba(15,25,48,0.65)",
+            paper_bgcolor="rgba(9, 9, 11, 0)",
+            plot_bgcolor="rgba(20, 19, 22, 0.78)",
             barmode="group",
             title="Prediction Error Comparison (Lower is Better)",
             height=340,
@@ -290,8 +308,8 @@ def render_pinn_vs_cfd(sim_state: Dict[str, object]) -> None:
         )
         fig_r2.update_layout(
             template="plotly_dark",
-            paper_bgcolor="rgba(10,18,36,0)",
-            plot_bgcolor="rgba(15,25,48,0.65)",
+            paper_bgcolor="rgba(9, 9, 11, 0)",
+            plot_bgcolor="rgba(20, 19, 22, 0.78)",
             title="R² Goodness-of-Fit Score",
             height=340,
         )
@@ -320,7 +338,8 @@ def render_model_evaluation(engine, sim_state: Dict[str, object]) -> None:
             status_box = st.empty()
 
             def _cb(ep: int, tot: int, metrics: Dict[str, float]) -> None:
-                prog.progress(ep / tot, text=f"Epoch {ep}/{tot} | PINN Val: {metrics['pinn_val_loss']:.5f} | Physics: {metrics['pinn_physics_loss']:.5f}")
+                if ep == 1 or ep == tot or ep % 5 == 0:
+                    prog.progress(ep / tot, text=f"Epoch {ep}/{tot} | PINN Val: {metrics['pinn_val_loss']:.5f} | Physics: {metrics['pinn_physics_loss']:.5f}")
 
             hist = train_models(
                 epochs=int(epochs),

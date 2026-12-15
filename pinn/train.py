@@ -55,8 +55,10 @@ def train_models(
     models_dir = ROOT_DIR / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load or create dataset
+    # Load or create dataset (cap to 12,000 rows for fast CPU/GPU training)
     df_raw, data_source_label = load_or_create_dataset()
+    if len(df_raw) > 12_000:
+        df_raw = df_raw.sample(n=12_000, random_state=seed).reset_index(drop=True)
     splits = preprocess_cfd_dataframe(df_raw, test_size=0.2, seed=seed)
 
     def _to_tensor_dict(df) -> Dict[str, torch.Tensor]:
@@ -135,11 +137,28 @@ def train_models(
     except Exception:
         mlflow_active = False
 
+    n_col_total = col_batch["x_col"].shape[0]
+    n_train_total = train_data["x"].shape[0]
+    col_mb_size = min(256, n_col_total)
+    data_mb_size = min(512, n_train_total)
+
     for epoch in range(1, epochs + 1):
+        col_idx = torch.randperm(n_col_total, device=device)[:col_mb_size]
+        data_idx = torch.randperm(n_train_total, device=device)[:data_mb_size]
+
+        epoch_col_batch = {
+            **col_batch,
+            "x_col": col_batch["x_col"][col_idx],
+            "y_col": col_batch["y_col"][col_idx],
+            "re_col": col_batch["re_col"][col_idx],
+            "alpha_col": col_batch["alpha_col"][col_idx],
+        }
+        epoch_train_batch = {k: v[data_idx] for k, v in train_data.items()}
+
         # --- Train PINN ---
         pinn.train()
         pinn_opt.zero_grad()
-        losses = loss_calc.compute_losses(pinn, col_batch, train_data)
+        losses = loss_calc.compute_losses(pinn, epoch_col_batch, epoch_train_batch)
         losses["total_loss"].backward()
         torch.nn.utils.clip_grad_norm_(pinn.parameters(), max_norm=1.0)
         pinn_opt.step()
@@ -149,13 +168,13 @@ def train_models(
         mlp.train()
         mlp_opt.zero_grad()
         mlp_in, _, _ = normalize_pinn_inputs(
-            train_data["x"], train_data["y"], train_data["re"], train_data["alpha"]
+            epoch_train_batch["x"], epoch_train_batch["y"], epoch_train_batch["re"], epoch_train_batch["alpha"]
         )
         mlp_pred = mlp(mlp_in)
         mlp_loss = (
-            mse(mlp_pred[:, 0:1], train_data["u"])
-            + mse(mlp_pred[:, 1:2], train_data["v"])
-            + mse(mlp_pred[:, 2:3], train_data["p"])
+            mse(mlp_pred[:, 0:1], epoch_train_batch["u"])
+            + mse(mlp_pred[:, 1:2], epoch_train_batch["v"])
+            + mse(mlp_pred[:, 2:3], epoch_train_batch["p"])
         )
         mlp_loss.backward()
         mlp_opt.step()

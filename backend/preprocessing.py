@@ -96,3 +96,65 @@ def preprocess_cfd_dataframe(
             "val_rows": len(val_df),
         },
     }
+
+
+def process_uploaded_cfd_csv(
+    raw_bytes: bytes,
+    dest_path: Path,
+    chunk_size: int = 100_000,
+) -> Dict[str, object]:
+    """
+    Save an uploaded CFD CSV (up to 500 MB), automatically remove null/NaN/Inf rows
+    in chunks, map OpenFOAM columns if present, and validate schema.
+    """
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = dest_path.with_suffix(".tmp.csv")
+    tmp_path.write_bytes(raw_bytes)
+
+    cleaned_chunks = []
+    total_raw = 0
+    total_kept = 0
+
+    try:
+        for chunk in pd.read_csv(tmp_path, chunksize=chunk_size):
+            total_raw += len(chunk)
+            rename_map = {
+                "Points:0": "x",
+                "Points:1": "y",
+                "U:0": "u",
+                "U:1": "v",
+                "p": "p",
+            }
+            chunk = chunk.rename(columns={k: v for k, v in rename_map.items() if k in chunk.columns})
+            if "reynolds" not in chunk.columns:
+                chunk["reynolds"] = 1e6
+            if "alpha" not in chunk.columns:
+                chunk["alpha"] = 0.0
+
+            chunk = chunk.replace([np.inf, -np.inf], np.nan)
+            available_req = [c for c in REQUIRED_COLUMNS if c in chunk.columns]
+            chunk = chunk.dropna(subset=available_req)
+            if "reynolds" in chunk.columns:
+                chunk = chunk[chunk["reynolds"] > 0]
+
+            total_kept += len(chunk)
+            if not chunk.empty:
+                cleaned_chunks.append(chunk)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    if not cleaned_chunks:
+        raise ValueError("Uploaded CSV has no valid non-null rows.")
+
+    df_clean = pd.concat(cleaned_chunks, ignore_index=True)
+    ok, msg = validate_cfd_dataframe(df_clean)
+    if not ok:
+        raise ValueError(msg)
+
+    df_clean.to_csv(dest_path, index=False)
+    return {
+        "raw_rows": total_raw,
+        "kept_rows": total_kept,
+        "nulls_removed": total_raw - total_kept,
+        "dest_path": str(dest_path),
+    }

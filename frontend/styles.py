@@ -97,6 +97,31 @@ def inject_aerotwin_css() -> None:
             border-color: #FBBF24;
             color: #FFFFFF;
         }
+        /* Sidebar Boxed Pill Navigation */
+        section[data-testid="stSidebar"] button[kind="secondary"] {
+            background: rgba(24, 22, 20, 0.88) !important;
+            color: #F4F4F5 !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 10px !important;
+            font-weight: 500 !important;
+            padding: 0.55rem 0.8rem !important;
+            margin-bottom: 2px !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+        }
+        section[data-testid="stSidebar"] button[kind="secondary"]:hover {
+            border-color: rgba(16, 185, 129, 0.75) !important;
+            background: rgba(32, 30, 27, 0.95) !important;
+            color: #FFFFFF !important;
+        }
+        section[data-testid="stSidebar"] button[kind="primary"] {
+            background: linear-gradient(90deg, #059669 0%, #10B981 100%) !important;
+            color: #09090B !important;
+            border: 1px solid #34D399 !important;
+            border-radius: 10px !important;
+            font-weight: 700 !important;
+            padding: 0.55rem 0.8rem !important;
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.38) !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,

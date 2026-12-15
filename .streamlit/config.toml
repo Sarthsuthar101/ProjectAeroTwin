@@ -1,6 +1,9 @@
 [client]
 showSidebarNavigation = false
 
+[server]
+maxUploadSize = 500
+
 [theme]
 base = "dark"
 primaryColor = "#10B981"

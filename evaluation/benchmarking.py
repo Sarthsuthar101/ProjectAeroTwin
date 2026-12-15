@@ -12,7 +12,7 @@ import pandas as pd
 import torch
 
 from backend.data_collection import load_or_create_dataset
-from backend.preprocessing import preprocess_cfd_dataframe
+from backend.preprocessing import clean_cfd_dataframe, preprocess_cfd_dataframe
 from evaluation.metrics import compute_regression_metrics
 from pinn.boundary_conditions import sample_domain_and_boundaries
 from pinn.inference import load_baseline_model, load_pinn_model
@@ -26,6 +26,13 @@ def run_benchmark_suite(airfoil_code: str = "0012") -> Dict[str, object]:
     Clearly labels whether reference data is real CFD or synthetic demonstration data.
     """
     df_raw, data_source = load_or_create_dataset(airfoil_code=airfoil_code)
+    if "reynolds" not in df_raw.columns:
+        df_raw["reynolds"] = 1e6
+    if "alpha" not in df_raw.columns:
+        df_raw["alpha"] = 0.0
+    if len(df_raw) > 100_000:
+        df_raw = df_raw.sample(n=100_000, random_state=42).reset_index(drop=True)
+    df_raw = clean_cfd_dataframe(df_raw)
     splits = preprocess_cfd_dataframe(df_raw, save_processed=False)
     val_df = splits["val_df"]
 
